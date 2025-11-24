@@ -1,0 +1,9 @@
+Flask==2.3.2
+Flask-SQLAlchemy==3.0.3
+python-dotenv==1.0.0
+requests==2.31.0
+pymysql==1.1.0
+Flask-Migrate==4.0.4   # optional - use if you want Alembic migrations
+Flask-Cors==4.0.0
+Flask-APScheduler==1.13.1
+# waitress
