@@ -481,16 +481,18 @@
 #         return jsonify({"status": "error", "message": str(e)}), 500
 
 
-
 # app/schemes_routes.py (excerpt - replace the matching functions/helpers)
 
 # app/schemes_routes.py
 
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import datetime, timezone, date
+import json
+import requests
 from zoneinfo import ZoneInfo
 from typing import Any, Dict, List, Optional, Tuple
 
+from app.models import M99SchemeType
 from flask import Blueprint, current_app, jsonify, request
 from sqlalchemy import inspect
 
@@ -525,7 +527,8 @@ def _has_dynamic_data_column() -> bool:
         cols = [c["name"] for c in inspector.get_columns(Scheme.__tablename__)]
         return "dynamic_data" in cols
     except Exception:
-        current_app.logger.exception("Failed to inspect DB for dynamic_data column")
+        current_app.logger.exception(
+            "Failed to inspect DB for dynamic_data column")
         return False
 
 
@@ -554,12 +557,14 @@ def _format_datetime_local(dt: Optional[datetime]) -> Optional[str]:
 
 def _scheme_row_to_dict(row: Scheme) -> Dict[str, Any]:
     try:
-        new_scheme_type_val = int(row.new_scheme_type) if row.new_scheme_type is not None else None
+        new_scheme_type_val = int(
+            row.new_scheme_type) if row.new_scheme_type is not None else None
     except (ValueError, TypeError):
         new_scheme_type_val = None
 
     try:
-        new_scheme_group_val = int(row.new_scheme_group) if row.new_scheme_group is not None else None
+        new_scheme_group_val = int(
+            row.new_scheme_group) if row.new_scheme_group is not None else None
     except (ValueError, TypeError):
         new_scheme_group_val = None
 
@@ -632,27 +637,39 @@ def _parse_and_validate_item(raw: Dict[str, Any]) -> Tuple[Optional[Dict[str, An
     # dynamic_data = anything unknown
     dynamic_data = {k: v for k, v in raw.items() if k not in known_keys}
 
-    item_code = _get_body_value_case_insensitive(raw, "itemCode", "itemcode", "Item_Code", "ItemCode")
-    item_name = _get_body_value_case_insensitive(raw, "itemName", "item_name", "itemname")
+    item_code = _get_body_value_case_insensitive(
+        raw, "itemCode", "itemcode", "Item_Code", "ItemCode")
+    item_name = _get_body_value_case_insensitive(
+        raw, "itemName", "item_name", "itemname")
 
-    branch_code = _get_body_value_case_insensitive(raw, "branchCode", "BranchCode", "branchcode", "Branch_Code")
-    branch_name = _get_body_value_case_insensitive(raw, "branchName", "branch_name", "branchname")
+    branch_code = _get_body_value_case_insensitive(
+        raw, "branchCode", "BranchCode", "branchcode", "Branch_Code")
+    branch_name = _get_body_value_case_insensitive(
+        raw, "branchName", "branch_name", "branchname")
 
-    sale_qty = _get_body_value_case_insensitive(raw, "saleQty", "sale_qty", "saleqty")
-    sale_value = _get_body_value_case_insensitive(raw, "saleValue", "sale_value", "salevalue")
+    sale_qty = _get_body_value_case_insensitive(
+        raw, "saleQty", "sale_qty", "saleqty")
+    sale_value = _get_body_value_case_insensitive(
+        raw, "saleValue", "sale_value", "salevalue")
 
-    str_stk = _get_body_value_case_insensitive(raw, "strStk", "str_stk", "strstk")
-    str_stk_sp_value = _get_body_value_case_insensitive(raw, "strStkSpValue", "str_stk_sp_value", "strstkspvalue")
+    str_stk = _get_body_value_case_insensitive(
+        raw, "strStk", "str_stk", "strstk")
+    str_stk_sp_value = _get_body_value_case_insensitive(
+        raw, "strStkSpValue", "str_stk_sp_value", "strstkspvalue")
 
     department = _get_body_value_case_insensitive(raw, "department")
     category = _get_body_value_case_insensitive(raw, "category")
     subcategory = _get_body_value_case_insensitive(raw, "subcategory")
 
-    old_scheme_type = _get_body_value_case_insensitive(raw, "oldschemeType", "oldSchemeType", "old_scheme_type")
-    old_scheme_group = _get_body_value_case_insensitive(raw, "oldschemeGroup", "old_scheme_group", "oldSchemeGroup")
+    old_scheme_type = _get_body_value_case_insensitive(
+        raw, "oldschemeType", "oldSchemeType", "old_scheme_type")
+    old_scheme_group = _get_body_value_case_insensitive(
+        raw, "oldschemeGroup", "old_scheme_group", "oldSchemeGroup")
 
-    new_scheme_type = _get_body_value_case_insensitive(raw, "newschemeType", "newSchemeType", "new_scheme_type")
-    new_scheme_group = _get_body_value_case_insensitive(raw, "newschemeGroup", "newSchemeGroup", "new_scheme_group")
+    new_scheme_type = _get_body_value_case_insensitive(
+        raw, "newschemeType", "newSchemeType", "new_scheme_type")
+    new_scheme_group = _get_body_value_case_insensitive(
+        raw, "newschemeGroup", "newSchemeGroup", "new_scheme_group")
 
     scheme_start_day_str = _get_body_value_case_insensitive(
         raw, "schemestartday", "schemeStartDay", "scheme_start_day", "startDate"
@@ -661,16 +678,22 @@ def _parse_and_validate_item(raw: Dict[str, Any]) -> Tuple[Optional[Dict[str, An
         raw, "schemeendday", "schemeEndDay", "scheme_end_day", "endDate"
     )
 
-    display_type = _get_body_value_case_insensitive(raw, "Displaytype", "displayType", "display_type")
+    display_type = _get_body_value_case_insensitive(
+        raw, "Displaytype", "displayType", "display_type")
 
     if item_code is None or str(item_code).strip() == "":
         return None, "Missing required field: itemCode"
 
-    display_provided = not (display_type is None or str(display_type).strip() == "")
-    new_type_provided = not (new_scheme_type is None or str(new_scheme_type).strip() == "")
-    new_group_provided = not (new_scheme_group is None or str(new_scheme_group).strip() == "")
-    start_provided = not (scheme_start_day_str is None or str(scheme_start_day_str).strip() == "")
-    end_provided = not (scheme_end_day_str is None or str(scheme_end_day_str).strip() == "")
+    display_provided = not (
+        display_type is None or str(display_type).strip() == "")
+    new_type_provided = not (
+        new_scheme_type is None or str(new_scheme_type).strip() == "")
+    new_group_provided = not (
+        new_scheme_group is None or str(new_scheme_group).strip() == "")
+    start_provided = not (scheme_start_day_str is None or str(
+        scheme_start_day_str).strip() == "")
+    end_provided = not (scheme_end_day_str is None or str(
+        scheme_end_day_str).strip() == "")
 
     if not display_provided:
         missing = []
@@ -690,39 +713,46 @@ def _parse_and_validate_item(raw: Dict[str, Any]) -> Tuple[Optional[Dict[str, An
     scheme_end_day = None
     if start_provided:
         try:
-            scheme_start_day = datetime.strptime(str(scheme_start_day_str), "%Y-%m-%d").date()
+            scheme_start_day = datetime.strptime(
+                str(scheme_start_day_str), "%Y-%m-%d").date()
         except (ValueError, TypeError):
             return None, "Invalid date format for schemestartday. Use YYYY-MM-DD."
     if end_provided:
         try:
-            scheme_end_day = datetime.strptime(str(scheme_end_day_str), "%Y-%m-%d").date()
+            scheme_end_day = datetime.strptime(
+                str(scheme_end_day_str), "%Y-%m-%d").date()
         except (ValueError, TypeError):
             return None, "Invalid date format for schemeendday. Use YYYY-MM-DD."
 
     # branch code string normalization
     try:
-        branch_code_val = "" if branch_code is None or str(branch_code).strip() == "" else str(branch_code).strip()
+        branch_code_val = "" if branch_code is None or str(
+            branch_code).strip() == "" else str(branch_code).strip()
     except Exception:
         return None, "Invalid branchCode value."
 
     # numeric conversions with validation (for sale/str fields)
     try:
-        sale_qty_val = int(sale_qty) if sale_qty is not None and str(sale_qty).strip() != "" else None
+        sale_qty_val = int(sale_qty) if sale_qty is not None and str(
+            sale_qty).strip() != "" else None
     except (ValueError, TypeError):
         return None, "Invalid numeric value for saleQty."
 
     try:
-        sale_value_val = float(sale_value) if sale_value is not None and str(sale_value).strip() != "" else None
+        sale_value_val = float(sale_value) if sale_value is not None and str(
+            sale_value).strip() != "" else None
     except (ValueError, TypeError):
         return None, "Invalid numeric value for saleValue."
 
     try:
-        str_stk_val = int(str_stk) if str_stk is not None and str(str_stk).strip() != "" else None
+        str_stk_val = int(str_stk) if str_stk is not None and str(
+            str_stk).strip() != "" else None
     except (ValueError, TypeError):
         return None, "Invalid numeric value for strStk."
 
     try:
-        str_stk_sp_value_val = float(str_stk_sp_value) if str_stk_sp_value is not None and str(str_stk_sp_value).strip() != "" else None
+        str_stk_sp_value_val = float(str_stk_sp_value) if str_stk_sp_value is not None and str(
+            str_stk_sp_value).strip() != "" else None
     except (ValueError, TypeError):
         return None, "Invalid numeric value for strStkSpValue."
 
@@ -814,7 +844,8 @@ def _format_filters_for_save(filters: Optional[Dict[str, Any]]) -> Dict[str, str
         if k == "_meta":
             try:
                 import json
-                out["_meta"] = json.dumps(v, ensure_ascii=False) if v is not None else ""
+                out["_meta"] = json.dumps(
+                    v, ensure_ascii=False) if v is not None else ""
             except Exception:
                 out["_meta"] = str(v) if v is not None else ""
             continue
@@ -838,6 +869,70 @@ def _inject_filters_into_saved_rows(saved_rows: List[Dict[str, Any]], filters_ma
     return out
 
 
+def _call_hbt_exclusion_api(items: List[Dict[str, Any]], app_context):
+    """
+    Calls the external HBT Exclusion API with the provided items.
+    This function is designed to be called in a background thread.
+    """
+    with app_context:
+        api_url = current_app.config.get("HBT_EXCLUSION_API_URL")
+
+        access_key = current_app.config.get("HBT_EXCLUSION_API_KEY")
+
+        if not api_url or not access_key:
+            current_app.logger.error(
+                "HBT Exclusion API URL or Access Key is not configured. Skipping exclusion call.")
+            return
+
+        exclusion_data = []
+        for item in items:
+            new_scheme_type_id = item.get("newschemeType")
+            start_date: Optional[date] = item.get("schemestartday")
+            end_date: Optional[date] = item.get("schemeendday")
+
+            # Fetch the label for the scheme type ID
+            new_scheme_type_label = str(new_scheme_type_id)  # Fallback to ID
+            if new_scheme_type_id is not None:
+                try:
+                    scheme_type_obj = M99SchemeType.query.filter_by(
+                        id=new_scheme_type_id).first()
+                    if scheme_type_obj and scheme_type_obj.schemeType:
+                        new_scheme_type_label = scheme_type_obj.schemeType.strip()
+                except Exception as e:
+                    current_app.logger.warning(
+                        f"Could not fetch scheme type label for ID {new_scheme_type_id}: {e}")
+
+            exclusion_data.append({
+                "branchcode": item.get("branchCode", ""),
+                "itemcode": item.get("itemCode", ""),
+                "remarks": f"Scheme '{new_scheme_type_label}' - 'system'",
+                "from_date": start_date.isoformat() if start_date else None,
+                "to_date": end_date.isoformat() if end_date else None,
+            })
+
+        if not exclusion_data:
+            current_app.logger.info("No data to send to HBT Exclusion API.")
+            return
+
+        payload = {
+            "access_key": access_key,
+            "data": exclusion_data
+        }
+
+        current_app.logger.info(
+            f"HBT Exclusion API Payload: {json.dumps(payload, indent=2)}")
+
+        try:
+            current_app.logger.info(
+                f"Calling HBT Exclusion API with {len(exclusion_data)} items.")
+            response = requests.post(api_url, json=payload, timeout=30)
+            response.raise_for_status()
+            current_app.logger.info(
+                f"HBT Exclusion API call successful. Status: {response.status_code}")
+        except requests.exceptions.RequestException as e:
+            current_app.logger.error(f"HBT Exclusion API call failed: {e}")
+
+
 @scheme_bp.route("/save-scheme", methods=["POST"])
 def save_scheme():
     body = request.get_json(silent=True)
@@ -847,7 +942,8 @@ def save_scheme():
     incoming_filters = None
     if isinstance(body, dict) and "schemes" in body and isinstance(body["schemes"], list):
         items: List[Dict[str, Any]] = body["schemes"]
-        incoming_filters = body.get("filters") or body.get("activeFilters") or None
+        incoming_filters = body.get(
+            "filters") or body.get("activeFilters") or None
     else:
         if isinstance(body, list):
             items = body
@@ -860,7 +956,8 @@ def save_scheme():
 
     try:
         if not db.engine.has_table(Scheme.__tablename__):
-            current_app.logger.info(f"Table '{Scheme.__tablename__}' not found — creating tables.")
+            current_app.logger.info(
+                f"Table '{Scheme.__tablename__}' not found — creating tables.")
             db.create_all()
     except Exception:
         try:
@@ -875,7 +972,8 @@ def save_scheme():
     for idx, raw_item in enumerate(items):
         parsed, err = _parse_and_validate_item(raw_item)
         if err:
-            validation_errors.append({"index": idx, "error": err, "input": raw_item})
+            validation_errors.append(
+                {"index": idx, "error": err, "input": raw_item})
         else:
             parsed_items.append(parsed)
 
@@ -893,7 +991,8 @@ def save_scheme():
                 item_code = parsed["itemCode"]
                 branch_code_val = parsed.get("branchCode") or ""
 
-                existing = Scheme.query.filter_by(itemCode=item_code, branchCode=branch_code_val).first()
+                existing = Scheme.query.filter_by(
+                    itemCode=item_code, branchCode=branch_code_val).first()
                 now_dt = datetime.now(timezone.utc)
 
                 if existing:
@@ -923,10 +1022,12 @@ def save_scheme():
                             existing.dynamic_data = {}
                         if incoming_dynamic and isinstance(incoming_dynamic, dict):
                             existing.dynamic_data.update(incoming_dynamic)
-                        existing.dynamic_data["_applied_filters"] = deepcopy(formatted_filters)
+                        existing.dynamic_data["_applied_filters"] = deepcopy(
+                            formatted_filters)
                     else:
                         if formatted_filters:
-                            current_app.logger.warning("dynamic_data column missing; skipping persisting filters for item %s", item_code)
+                            current_app.logger.warning(
+                                "dynamic_data column missing; skipping persisting filters for item %s", item_code)
 
                     try:
                         existing.modified_at = now_dt
@@ -935,7 +1036,8 @@ def save_scheme():
 
                     db.session.add(existing)
                     db.session.flush()
-                    per_item_actions.append({"itemCode": item_code, "branchCode": branch_code_val, "action": "updated", "id": existing.id})
+                    per_item_actions.append(
+                        {"itemCode": item_code, "branchCode": branch_code_val, "action": "updated", "id": existing.id})
                 else:
                     obj = Scheme(
                         itemCode=parsed["itemCode"],
@@ -959,17 +1061,21 @@ def save_scheme():
                         scheme_start_day=parsed.get("schemestartday"),
                         scheme_end_day=parsed.get("schemeendday"),
                         display_type=parsed.get("Displaytype"),
-                        dynamic_data=parsed.get("dynamic_data") if dynamic_exists else None,
+                        dynamic_data=parsed.get(
+                            "dynamic_data") if dynamic_exists else None,
                     )
 
                     if dynamic_exists:
                         if obj.dynamic_data and isinstance(obj.dynamic_data, dict):
-                            obj.dynamic_data["_applied_filters"] = deepcopy(formatted_filters)
+                            obj.dynamic_data["_applied_filters"] = deepcopy(
+                                formatted_filters)
                         else:
-                            obj.dynamic_data = {"_applied_filters": deepcopy(formatted_filters)}
+                            obj.dynamic_data = {
+                                "_applied_filters": deepcopy(formatted_filters)}
                     else:
                         if formatted_filters:
-                            current_app.logger.warning("dynamic_data column missing; skipping saving filters for item %s", item_code)
+                            current_app.logger.warning(
+                                "dynamic_data column missing; skipping saving filters for item %s", item_code)
 
                     try:
                         obj.created_at = now_dt
@@ -978,10 +1084,13 @@ def save_scheme():
 
                     db.session.add(obj)
                     db.session.flush()
-                    per_item_actions.append({"itemCode": item_code, "branchCode": branch_code_val, "action": "created", "id": getattr(obj, "id", None)})
+                    per_item_actions.append(
+                        {"itemCode": item_code, "branchCode": branch_code_val, "action": "created", "id": getattr(obj, "id", None)})
             except Exception as prepare_err:
-                per_item_errors.append({"itemCode": parsed.get("itemCode"), "error": f"prepare_error: {str(prepare_err)}"})
-                current_app.logger.exception(f"Failed to prepare upsert for item {parsed.get('itemCode')}: {prepare_err}")
+                per_item_errors.append({"itemCode": parsed.get(
+                    "itemCode"), "error": f"prepare_error: {str(prepare_err)}"})
+                current_app.logger.exception(
+                    f"Failed to prepare upsert for item {parsed.get('itemCode')}: {prepare_err}")
 
         db.session.flush()
 
@@ -989,11 +1098,20 @@ def save_scheme():
         for parsed in parsed_items:
             item_code = parsed["itemCode"]
             branch_code_val = parsed.get("branchCode") or ""
-            row = Scheme.query.filter_by(itemCode=item_code, branchCode=branch_code_val).first()
+            row = Scheme.query.filter_by(
+                itemCode=item_code, branchCode=branch_code_val).first()
             if row and getattr(row, "id", None) is not None:
                 final_ids.append(row.id)
 
         db.session.commit()
+
+        # --- Automatically call HBT Exclusion API in the background ---
+        if parsed_items:
+            from threading import Thread
+            # Pass the current app context to the thread to allow access to config and logger
+            thread = Thread(target=_call_hbt_exclusion_api, args=(
+                deepcopy(parsed_items), current_app.app_context()))
+            thread.start()
 
         saved_count = len(final_ids)
         saved_rows: List[Dict[str, Any]] = []
@@ -1015,7 +1133,8 @@ def save_scheme():
         return jsonify(response_payload), status_code
     except Exception as e:
         db.session.rollback()
-        current_app.logger.exception("Database error while bulk upserting schemes")
+        current_app.logger.exception(
+            "Database error while bulk upserting schemes")
         return jsonify({
             "status": "error",
             "message": f"Failed to save schemes due to DB error: {str(e)}",

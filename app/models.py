@@ -1,79 +1,83 @@
 # app/models.py
 from . import db
-from datetime import datetime,timezone
-from sqlalchemy.dialects.mysql import JSON,DOUBLE
+from datetime import datetime, timezone
+from sqlalchemy.dialects.mysql import JSON, DOUBLE
 import json
+
 
 class Item(db.Model):
     __tablename__ = "items"
-    id = db.Column(db.Integer, primary_key=True, autoincrement=True)  # local PK
-    ext_id = db.Column(db.Integer, nullable=True)                      # maps "id" from external API
-    item_code = db.Column(db.String(255), unique=True, nullable=False) # maps "itemCode"
-    item_code_prefix = db.Column(db.String(50))
-    item_name = db.Column(db.String(512))
-    old_bar_code = db.Column(db.String(255))
-    item_desc = db.Column(db.Text)
+    id = db.Column(db.Integer, primary_key=True,
+                   autoincrement=True)  # local PK
+    ext_id = db.Column(db.Integer, nullable=True)
+    itemCode = db.Column(db.String(255), unique=True, nullable=False)
+    itemCodePrefix = db.Column(db.String(50))
+    itemName = db.Column(db.String(512))
+    oldBarCode = db.Column(db.String(255))
+    itemDesc = db.Column(db.Text)
     signage_desc = db.Column(db.Text)
-    print_desc = db.Column(db.Text)
+    printDesc = db.Column(db.Text)
     size = db.Column(db.String(100))
     packing = db.Column(db.String(50))
-    inner_packing = db.Column(db.String(50))
-    carton_packing = db.Column(db.String(50))
-    shade_name = db.Column(db.String(255))
-    shade_code = db.Column(db.String(255))
-    supplier_name = db.Column(db.String(255))
-    supplier_code = db.Column(db.String(100))
+    innerPacking = db.Column(db.String(50))
+    cartonPacking = db.Column(db.String(50))
+    shadeName = db.Column(db.String(255))
+    shadeCode = db.Column(db.String(255))
+    supplierName = db.Column(db.String(255))
+    supplierCode = db.Column(db.String(100))
     department = db.Column(db.String(255))
     category = db.Column(db.String(255))
-    sub_category = db.Column("subCategory", db.String(255))
+    subCategory = db.Column(db.String(255))
     material = db.Column(db.String(255))
     brand = db.Column(db.String(255))
-    sub_class = db.Column("subClass", db.String(255))
-    price_range = db.Column(db.String(100))
-    gst_category = db.Column(db.String(100))
-    tax_rate = db.Column(db.Float)
-    power_price = db.Column(db.String(100))
-    active_inactive = db.Column(db.String(50))
-    launch_month = db.Column(db.String(50))
-    basic_rate = db.Column(db.Float)
-    purchase_rate = db.Column(db.Float)
-    sale_rate = db.Column(db.Float)
+    subClass = db.Column(db.String(255))
+    priceRange = db.Column(db.String(100))
+    gstCategory = db.Column(db.String(100))
+    taxRate = db.Column(db.Float)
+    powerPrice = db.Column(db.String(100))
+    activeInactive = db.Column(db.String(50))
+    launchMonth = db.Column(db.String(50))
+    basicRate = db.Column(db.Float)
+    purchaseRate = db.Column(db.Float)
+    saleRate = db.Column(db.Float)
     mrp = db.Column(db.Float)
-    exp_imp_sur = db.Column(db.String(100))
-    item_type = db.Column("itemType", db.String(100))
+    expImpSur = db.Column(db.String(100))
+    itemType = db.Column(db.String(100))
     hsn_code = db.Column(db.String(50))
-    cbm = db.Column("CBM", db.String(100), nullable=True)
-    store_format = db.Column("STORE_FORMAT", db.String(255), nullable=True)
-    file_name = db.Column(db.String(255), nullable=True)
-    new_file_name = db.Column(db.String(255), nullable=True)
+    CBM = db.Column(db.String(100), nullable=True)
+    STORE_FORMAT = db.Column(db.String(255), nullable=True)
+    fileName = db.Column(db.String(255), nullable=True)
+    newfileName = db.Column(db.String(255), nullable=True)
     created_on = db.Column(db.DateTime, nullable=True)
     status = db.Column(db.String(50))
     status_1 = db.Column(db.Integer, nullable=True)
     promo_type = db.Column(db.String(255), nullable=True)
     wms_dept = db.Column(db.String(255), nullable=True)
-    buy_permission = db.Column(db.Integer, nullable=True)
-    location_permission = db.Column("Location_Permission", db.Integer, nullable=True)
-    updated_on = db.Column(db.DateTime, nullable=True)
-    updated_by = db.Column(db.Integer, nullable=True)
-    del_time_by_vendor = db.Column(db.Integer, nullable=True)
-    grn_make_time = db.Column(db.Integer, nullable=True)
-    wh_stock_days = db.Column(db.Integer, nullable=True)
+    buy_permission = db.Column(db.Integer, nullable=True)  # No change in JSON
+    Location_Permission = db.Column(db.Integer, nullable=True)
+    updatedOn = db.Column(db.DateTime, nullable=True)
+    updatedBy = db.Column(db.Integer, nullable=True)
+    Del_Time_By_Vendor = db.Column(db.Integer, nullable=True)
+    Grn_Make_Time = db.Column(db.Integer, nullable=True)
+    wh_stock_days = db.Column(db.Integer, nullable=True)  # No change in JSON
 
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_at = db.Column(
+        db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     def to_dict(self):
         return {
             "id": self.id,
             "ext_id": self.ext_id,
-            "item_code": self.item_code,
-            "item_name": self.item_name,
+            "itemCode": self.itemCode,
+            "itemName": self.itemName,
             "category": self.category,
             "mrp": self.mrp,
-            "sale_rate": self.sale_rate,
+            "saleRate": self.saleRate,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
+
 
 class HBT_Master_Data(db.Model):
     __tablename__ = "hbt_master_data"
@@ -81,7 +85,7 @@ class HBT_Master_Data(db.Model):
     id = db.Column(db.Integer, primary_key=True)  # from API
 
     # Date / Time fields
-    process_date = db.Column(db.Date, nullable=True)
+    process_date = db.Column(db.Date, nullable=True, index=True)
     process_time = db.Column(db.Time, nullable=True)
     open_date = db.Column(db.Date, nullable=True)
     uploaded_on = db.Column(db.DateTime, nullable=True)
@@ -93,8 +97,9 @@ class HBT_Master_Data(db.Model):
     # String fields
     active_status = db.Column(db.String(255), nullable=True)
     Branch_Name = db.Column(db.String(255), nullable=True)
-    Branch_Code = db.Column(db.Integer, nullable=True)      # changed to Integer
-    Item_Code = db.Column(db.String(50), nullable=True)
+    # changed to Integer
+    Branch_Code = db.Column(db.Integer, nullable=True, index=True)
+    Item_Code = db.Column(db.String(50), nullable=True, index=True)
     Local_Contribution_Rank = db.Column(db.String(50), nullable=True)
     Local_Contribution_Percentage = db.Column(db.String(50), nullable=True)
     Local_HBT_Class = db.Column(db.String(255), nullable=True)
@@ -125,12 +130,12 @@ class HBT_Master_Data(db.Model):
     master_key = db.Column(db.String(255), nullable=True)
     Stock_Remarks = db.Column(db.String(255), nullable=True)
     trend_label = db.Column(db.String(255), nullable=True)
-    Stock_Bucket = db.Column(db.String(50), nullable=True)
-    Sales_Bucket = db.Column(db.String(50), nullable=True)
-    Str_Stk_Sp_Value = db.Column(db.String(50), nullable=True)
+    Stock_Bucket = db.Column(db.String(50), nullable=True, index=True)
+    Sales_Bucket = db.Column(db.String(50), nullable=True, index=True)
+    Str_Stk_Sp_Value = db.Column(db.String(50), nullable=True, index=True)
     Tax_Per_Qty = db.Column(db.String(50), nullable=True)
     Mrgn_Per_Qty = db.Column(db.String(50), nullable=True)
-    Ttl_Mrgn = db.Column(db.String(50), nullable=True)
+    Ttl_Mrgn = db.Column(db.String(50), nullable=True, index=True)
     scheme_type = db.Column(db.String(255), nullable=True)
     scheme_group = db.Column(db.String(255), nullable=True)
     Store_Size = db.Column(db.String(100), nullable=True)
@@ -229,12 +234,15 @@ class HBT_Master_Data(db.Model):
     raw_data = db.Column(JSON, nullable=True)
 
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_at = db.Column(
+        db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
 
 class M99SchemeType(db.Model):
     __tablename__ = 'm99schemeType'
     id = db.Column(db.Integer, primary_key=True)
     schemeType = db.Column(db.String(255), nullable=False)
+
 
 class M99SchmCampGrp(db.Model):
     __tablename__ = 'm99schmCampGrp'
@@ -242,9 +250,11 @@ class M99SchmCampGrp(db.Model):
     schmCampGrp = db.Column(db.String(255), nullable=False)
     schmTypeId = db.Column(db.Integer, nullable=False)
 
+
 class BranchMaster(db.Model):
     __tablename__ = "branch_master"
-    id = db.Column(db.Integer, primary_key=True, autoincrement=False) # from API
+    id = db.Column(db.Integer, primary_key=True,
+                   autoincrement=False)  # from API
     groupId = db.Column(db.Integer)
     userId = db.Column(db.Integer)
     UserType = db.Column(db.String(50))
@@ -275,57 +285,8 @@ class BranchMaster(db.Model):
     mobileNo = db.Column(db.String(50))
     opnDate = db.Column(db.Date)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-
-# class Scheme(db.Model):
-#     __tablename__ = "schemes"
-
-#     id = db.Column(db.Integer, primary_key=True)
-#     itemCode = db.Column(db.String(255), nullable=False)
-#     BranchCode = db.Column(db.String(255), nullable=False)
-#     stock = db.Column(db.Integer)
-
-#     oldschemeType = db.Column(db.String(255))
-#     old_scheme_group = db.Column(db.String(255))
-
-#     new_scheme_type = db.Column(db.Integer)
-#     new_scheme_group = db.Column(db.Integer)
-
-#     scheme_start_day = db.Column(db.Date)
-#     scheme_end_day = db.Column(db.Date)
-#     display_type = db.Column(db.String(255))
-
-#     def __repr__(self):
-#         return f"<Scheme id={self.id} itemCode={self.itemCode} Branch={self.BranchCode}>"
-
-# class Scheme(db.Model):
-#     __tablename__ = "schemes"
-#     __table_args__ = (
-#         db.UniqueConstraint("itemCode", "BranchCode", name="uix_item_branch"),
-#     )
-
-#     id = db.Column(db.Integer, primary_key=True)
-#     itemCode = db.Column(db.String(255), nullable=False)
-#     BranchCode = db.Column(db.String(255), nullable=False)
-#     stock = db.Column(db.Integer)
-
-#     oldschemeType = db.Column(db.String(255))
-#     old_scheme_group = db.Column(db.String(255))
-
-#     new_scheme_type = db.Column(db.Integer)
-#     new_scheme_group = db.Column(db.Integer)
-
-#     scheme_start_day = db.Column(db.Date)
-#     scheme_end_day = db.Column(db.Date)
-#     display_type = db.Column(db.String(255))
-
-#     # timezone-aware DateTime columns (store UTC)
-#     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
-#     modified_at = db.Column(db.DateTime(timezone=True), nullable=True, onupdate=lambda: datetime.now(timezone.utc))
-#     dynamic_data = db.Column(JSON, nullable=True)
-
-#     def __repr__(self):
-#         return f"<Scheme id={self.id} itemCode={self.itemCode} Branch={self.BranchCode}>"
+    updated_at = db.Column(
+        db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
 class Scheme(db.Model):
@@ -335,29 +296,17 @@ class Scheme(db.Model):
     )
 
     id = db.Column(db.Integer, primary_key=True)
-
-    # incoming item code (unchanged)
     itemCode = db.Column(db.String(255), nullable=False)
-    # human readable item name
     item_name = db.Column("item_name", db.String(512), nullable=True)
-
-    # Branch code stored as 'branchCode' in DB and as attribute branchCode in model
     branchCode = db.Column("branchCode", db.String(255), nullable=False)
-    # human readable branch name
     branch_name = db.Column("branch_name", db.String(512), nullable=True)
-
-    # basic metadata
     department = db.Column(db.String(255), nullable=True)
     category = db.Column(db.String(255), nullable=True)
     subcategory = db.Column(db.String(255), nullable=True)
 
-    # Note: stock column removed as requested
-
-    # sale numeric columns
     sale_qty = db.Column("sale_qty", db.Integer, nullable=True)
     sale_value = db.Column("sale_value", db.Float, nullable=True)
 
-    # store store-stock related values (these are kept as separate "str" values)
     str_stk = db.Column("str_stk", db.Integer, nullable=True)
     str_stk_sp_value = db.Column("str_stk_sp_value", db.Float, nullable=True)
 
@@ -373,16 +322,19 @@ class Scheme(db.Model):
     display_type = db.Column(db.String(255))
 
     # timezone-aware DateTime columns (store UTC)
-    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
-    modified_at = db.Column(db.DateTime(timezone=True), nullable=True, onupdate=lambda: datetime.now(timezone.utc))
+    created_at = db.Column(db.DateTime(
+        timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    modified_at = db.Column(db.DateTime(
+        timezone=True), nullable=True, onupdate=lambda: datetime.now(timezone.utc))
     dynamic_data = db.Column(JSON, nullable=True)
 
     def __repr__(self):
-        return f"<Scheme id={self.id} itemCode={self.itemCode} branchCode={self.branchCode}>"  
+        return f"<Scheme id={self.id} itemCode={self.itemCode} branchCode={self.branchCode}>"
+
 
 class FtpFetchLog(db.Model):
     __tablename__ = "ftp_fetch_logs"
-    
+
     id = db.Column(db.Integer, primary_key=True)
     filename = db.Column(db.String(512), nullable=True)
     requested_date = db.Column(db.String(20), nullable=True)
@@ -405,3 +357,22 @@ class FtpFetchLog(db.Model):
             f"start={self.start_time}, "
             f"end={self.end_time}>"
         )
+
+
+class HbtSyncLog(db.Model):
+    __tablename__ = 'hbt_sync_logs'
+
+    id = db.Column(db.Integer, primary_key=True)
+    start_time = db.Column(db.DateTime, default=datetime.utcnow)
+    end_time = db.Column(db.DateTime, nullable=True)
+    status = db.Column(db.String(50), nullable=False, default='started')
+    message = db.Column(db.Text, nullable=True)
+    branches_processed = db.Column(db.Integer, default=0)
+    branches_skipped = db.Column(db.Integer, default=0)
+    total_records_processed = db.Column(db.Integer, default=0)
+    total_records_saved = db.Column(db.Integer, default=0)
+    created_by = db.Column(db.String(255), nullable=True)
+    extra = db.Column(db.Text, nullable=True)
+
+    def __repr__(self):
+        return f'<HbtSyncLog {self.id} [{self.status}]>'

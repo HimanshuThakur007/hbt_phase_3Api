@@ -6,4 +6,5 @@ pymysql==1.1.0
 Flask-Migrate==4.0.4   # optional - use if you want Alembic migrations
 Flask-Cors==4.0.0
 Flask-APScheduler==1.13.1
+gunicorn==20.1.0
 # waitress
